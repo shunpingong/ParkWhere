@@ -15,6 +15,7 @@ import KeyIcon from "@mui/icons-material/Key";
 import { sendPasswordResetEmail, getAuth } from "firebase/auth";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import Copyright from "../.././components/Copyright";
+import parkingPhoto from "../../assets/parking.webp";
 
 /**
  * A component for displaying forgot password UI.
@@ -55,7 +56,7 @@ const ForgotPassword = () => {
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          backgroundImage: "url(https://source.unsplash.com/random?parking)",
+          backgroundImage: `url(${parkingPhoto})`,
           backgroundRepeat: "no-repeat",
           backgroundColor: (t) =>
             t.palette.mode === "light"
@@ -76,7 +77,7 @@ const ForgotPassword = () => {
             alignItems: "center",
             padding: "30px",
             borderRadius: "20px",
-            opacity: "0.9",
+            opacity: "0.97",
           }}
         >
           <Avatar sx={{ m: 1, bgcolor: "secondary.main" }}>
