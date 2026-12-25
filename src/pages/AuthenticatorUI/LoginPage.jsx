@@ -15,6 +15,7 @@ import { GoogleButton } from "react-google-button";
 import Container from "@mui/material/Container";
 import logo from "../../assets/logo.png";
 import Copyright from "../../components/Copyright";
+import parkingPhoto from "../../assets/parking.webp";
 import { set } from "firebase/database";
 
 /**
@@ -93,7 +94,7 @@ export default function LoginPage() {
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          backgroundImage: "url(https://source.unsplash.com/random?parking)",
+          backgroundImage: `url(${parkingPhoto})`,
           backgroundRepeat: "no-repeat",
           backgroundColor: (t) =>
             t.palette.mode === "light"
@@ -114,7 +115,7 @@ export default function LoginPage() {
             alignItems: "center",
             padding: "30px",
             borderRadius: "20px",
-            opacity: "0.9",
+            opacity: "0.97",
           }}
         >
           <img src={logo} alt="ParkWhere Logo" style={{ height: "100px" }} />

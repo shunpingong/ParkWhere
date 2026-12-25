@@ -19,6 +19,7 @@ import { auth } from "../../backend/firebase";
 import { useNavigate } from "react-router-dom";
 import validator from "validator";
 import Copyright from "../../components/Copyright";
+import parkingPhoto from "../../assets/parking.webp";
 
 /**
  * A component for displaying sign up UI.
@@ -107,7 +108,7 @@ export default function SignUp() {
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          backgroundImage: "url(https://source.unsplash.com/random?parking)",
+          backgroundImage: `url(${parkingPhoto})`,
           backgroundRepeat: "no-repeat",
           backgroundColor: (t) =>
             t.palette.mode === "light"
@@ -128,7 +129,7 @@ export default function SignUp() {
             alignItems: "center",
             padding: "30px",
             borderRadius: "20px",
-            opacity: "0.9",
+            opacity: "0.97",
           }}
         >
           <Avatar sx={{ m: 1, bgcolor: "secondary.main" }}>
