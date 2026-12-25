@@ -1,0 +1,4 @@
+# The site is hosted on Vercel. An old Netlify project is still linked to this
+# repo, so skip its builds (exit code 0 means "nothing to build").
+[build]
+  ignore = "exit 0"
