@@ -4,12 +4,13 @@ const GenerateDirectionsLink = (destLat, destLng, originLat, originLng) => {
   );
 
   if (confirmed) {
-    if (navigator.geolocation) {
-      const url = `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLng}&destination=${destLat},${destLng}&travelmode=driving`;
-      window.open(url, "_blank");
-    } else {
-      console.error("Geolocation data not available yet.");
-    }
+    // Without a known origin, Google Maps starts from the current location.
+    const origin =
+      originLat != null && originLng != null
+        ? `&origin=${originLat},${originLng}`
+        : "";
+    const url = `https://www.google.com/maps/dir/?api=1${origin}&destination=${destLat},${destLng}&travelmode=driving`;
+    window.open(url, "_blank");
   }
 };
 

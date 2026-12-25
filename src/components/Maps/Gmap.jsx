@@ -40,13 +40,16 @@ const mapContainerStyle = {
   margin: "auto",
 };
 
+// Central Singapore, shown until the visitor's location is known or if it is blocked.
+const DEFAULT_CENTER = { lat: 1.3521, lng: 103.8198 };
+
 /**
  * A component for displaying the Google Maps component.
  * @component
  * @returns {JSX.Element} Gmap component.
  */
 function Gmap() {
-  const [center, setCenter] = useState();
+  const [center, setCenter] = useState(DEFAULT_CENTER);
   const [favorite, setFavorite] = useState([]);
   const [carparkList, setCarparkList] = useState([]);
   const [selectedCarpark, setSelectedCarpark] = useState(null);
@@ -100,7 +103,7 @@ function Gmap() {
       });
     myLocation();
     CarparkData().then((data) => {
-      setCarparkList(data);
+      setCarparkList(data ?? []); // undefined when the carpark API fails
     });
   }, []);
 
