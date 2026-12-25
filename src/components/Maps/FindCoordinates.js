@@ -7,7 +7,7 @@
  */
 const FindCoordinates = (placeName, callback) => {
   const encodedPlaceName = encodeURIComponent(placeName);
-  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodedPlaceName}&key=${process.env.REACT_APP_GOOGLE_API_KEY}`;
+  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodedPlaceName}&key=${import.meta.env.REACT_APP_GOOGLE_API_KEY}`;
 
   fetch(url)
     .then((response) => {

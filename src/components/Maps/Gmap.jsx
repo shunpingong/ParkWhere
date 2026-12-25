@@ -107,7 +107,7 @@ function Gmap() {
   useEffect(() => {}, [removed]);
 
   const { isLoaded } = useLoadScript({
-    googleMapsApiKey: process.env.REACT_APP_GOOGLE_API_KEY,
+    googleMapsApiKey: import.meta.env.REACT_APP_GOOGLE_API_KEY,
     libraries: ["places"],
   });
 
