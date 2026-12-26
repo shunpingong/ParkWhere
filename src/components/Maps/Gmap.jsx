@@ -57,7 +57,6 @@ function Gmap() {
   const [originLng, setOriginLng] = useState(null);
   const [map, setMap] = useState(/** @type google.maps.Map */ (null));
   const destinationRef = useRef();
-  const [removed, setRemoved] = useState(null);
 
   function myLocation() {
     if (navigator.geolocation) {
@@ -107,8 +106,6 @@ function Gmap() {
     });
   }, []);
 
-  useEffect(() => {}, [removed]);
-
   const { isLoaded } = useLoadScript({
     googleMapsApiKey: import.meta.env.REACT_APP_GOOGLE_API_KEY,
     libraries: ["places"],
@@ -132,6 +129,13 @@ function Gmap() {
   function clearRoute() {
     setCenter(center);
     destinationRef.current.value = "";
+  }
+
+  async function changeFavorite(change, carpark) {
+    const saved = await change(carpark);
+    if (saved) {
+      setFavorite(saved);
+    }
   }
 
   function isFavourite(carpark) {
@@ -262,20 +266,18 @@ function Gmap() {
 
                     {!isFavourite(selectedCarpark) ? (
                       <IconButton
-                        onClick={() => (
-                          addFavouriteCarpark(favorite, selectedCarpark),
-                          setRemoved(false)
-                        )}
+                        onClick={() =>
+                          changeFavorite(addFavouriteCarpark, selectedCarpark)
+                        }
                         sx={{ color: green[500] }}
                       >
                         <FavoriteIcon />
                       </IconButton>
                     ) : (
                       <IconButton
-                        onClick={() => (
-                          removeFavouriteCarpark(favorite, selectedCarpark),
-                          setRemoved(true)
-                        )}
+                        onClick={() =>
+                          changeFavorite(removeFavouriteCarpark, selectedCarpark)
+                        }
                         sx={{ color: "red" }}
                       >
                         <HeartBrokenIcon />
