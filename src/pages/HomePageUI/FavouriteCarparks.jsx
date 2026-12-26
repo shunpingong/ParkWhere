@@ -73,18 +73,22 @@ export default function FavouriteCarparks() {
   };
 
   const handleRemoveFavouriteCarpark = async (carpark) => {
-    removeFavouriteCarpark(favouriteCarParks, carpark);
-    fetchFavouriteCarparks();
+    const saved = await removeFavouriteCarpark(carpark);
+    if (saved) {
+      setFavouriteCarParks(saved);
+    }
   };
 
-  const handleRenameFavouriteCarpark = (carpark) => {
+  const handleRenameFavouriteCarpark = async (carpark) => {
     const newCarparkName = prompt(
       "Enter the new name for the carpark:",
       carpark.name
     );
     if (newCarparkName !== null) {
-      renameFavouriteCarpark(favouriteCarParks, carpark, newCarparkName);
-      fetchFavouriteCarparks();
+      const saved = await renameFavouriteCarpark(carpark, newCarparkName);
+      if (saved) {
+        setFavouriteCarParks(saved);
+      }
     }
   };
 

@@ -1,31 +1,20 @@
 /**
- * Finds the latitude and longitude of a place using the Google Maps Geocoding API.
+ * Finds the latitude and longitude of a place with the Maps script's geocoder.
+ * Unlike the geocoding web address, it accepts a key limited to this website.
  * @function FindCoordinates
  * @param {string} placeName - The name of the place to find the coordinates for.
  * @param {function} callback - The callback function that receives the latitude and longitude.
- * @returns {void}
+ * @returns {Promise<void>}
  */
-const FindCoordinates = (placeName, callback) => {
-  const encodedPlaceName = encodeURIComponent(placeName);
-  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodedPlaceName}&key=${import.meta.env.REACT_APP_GOOGLE_API_KEY}`;
-
-  fetch(url)
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error("Network response was not ok");
-      }
-      return response.json();
-    })
-    .then((data) => {
-      const location = data.results[0].geometry.location;
-      const latitude = location.lat;
-      const longitude = location.lng;
-      //use the latitude and longitude values as needed
-      callback(latitude, longitude);
-    })
-    .catch((error) => {
-      console.error("There was a problem with your fetch operation:", error);
-    });
+const FindCoordinates = async (placeName, callback) => {
+  try {
+    const geocoder = new window.google.maps.Geocoder();
+    const { results } = await geocoder.geocode({ address: placeName });
+    const location = results[0].geometry.location;
+    callback(location.lat(), location.lng());
+  } catch (error) {
+    console.error("There was a problem finding that place:", error);
+  }
 };
 
 export { FindCoordinates };
