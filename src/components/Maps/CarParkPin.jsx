@@ -2,6 +2,7 @@ import React from "react";
 import { MarkerF } from "@react-google-maps/api";
 import { lotStatus } from "../Carparks/lotStatus";
 import { pinIcon } from "./pinIcon";
+import "./CarParkPin.css"; // finds the pin by its title
 
 /**
  * A component for displaying a car park on the map. It is memoised, so a tap on

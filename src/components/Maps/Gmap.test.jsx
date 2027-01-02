@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import Gmap from "./Gmap";
 import { CarparkData } from "../../backend/CarparkData";
 import {
@@ -149,12 +150,15 @@ describe("the card", () => {
     expect(within(shown).getByRole("heading")).toHaveTextContent("Work");
     expect(within(shown).getByText("7")).toBeInTheDocument();
     expect(within(shown).getByText("lots free")).toBeInTheDocument();
-    expect(within(shown).getByText("of 200 · 4% · Almost full")).toBeInTheDocument();
+    expect(within(shown).getByText("of 200 · 3% · Almost full")).toBeInTheDocument();
     expect(shown).not.toHaveTextContent("120");
   });
 
   test.each([
-    ["128", "210", "lots free", "of 210 · 61% · Free now"],
+    ["128", "210", "lots free", "of 210 · 60% · Free now"],
+    ["29", "100", "lots free", "of 100 · 29% · Free now"],
+    ["10", "100", "lots free", "of 100 · 10% · Free now"],
+    ["1", "1204", "lot free", "of 1204 · under 1% · Almost full"],
     ["1", "2", "lot free", "of 2 · 50% · Free now"],
     ["0", "86", "lots free", "of 86 · 0% · Full"],
     [0, 86, "lots free", "of 86 · 0% · Full"],
@@ -279,6 +283,43 @@ describe("the pins", () => {
     expect(numberOn(few)).toBe("9");
     expect(bubble(few)).toContain(`stroke="${red}"`);
     expect(few).toHaveAttribute("title", "CP-2, 9 lots free");
+  });
+
+  // CK17, BE26, HE19 and PR14 on 2027-01-02: between 9.5 and 10 % is free.
+  test.each([
+    ["18", "185"],
+    ["6", "63"],
+    ["9", "93"],
+    ["8", "84"],
+  ])("%s of %s is under ten percent: red pin, and Almost full on the card", async (availableLots, totalLots) => {
+    const shown = await openCard({ carparks: [{ ...fresh, availableLots, totalLots }] });
+    expect(bubble(pins()[0])).toContain(`stroke="${red}"`);
+    expect(shown).toHaveTextContent("9% · Almost full");
+  });
+
+  // Google makes the tap area of a marker larger than its picture. The style
+  // that cuts it back finds the pins by their title. Only a browser can measure
+  // the taps, but this fails when the title and the style no longer fit.
+  test("the style for the tap area fits every pin, and not the centre", async () => {
+    const style = readFileSync("src/components/Maps/CarParkPin.css", "utf8");
+    const selector = style.match(/^\.gm-style[^{]+/m)[0];
+    const fits = (title) => {
+      const map = document.createElement("div");
+      map.className = "gm-style";
+      const area = map.appendChild(document.createElement("div"));
+      area.setAttribute("role", "button");
+      area.title = title;
+      return area.matches(selector);
+    };
+    await openCard({
+      favourites: [saved],
+      carparks: [fresh, { ...two[0], availableLots: "1" }, { ...two[1], availableLots: undefined }],
+    });
+    expect(pins()).toHaveLength(3);
+    for (const pin of pins()) {
+      expect(fits(pin.title)).toBe(true);
+    }
+    expect(fits(screen.getAllByTestId("marker")[0].title)).toBe(false);
   });
 
   test("the chosen one is filled in its own colour", async () => {

@@ -15,8 +15,10 @@ export function lotStatus(carPark) {
   if (!(free >= 0 && total > 0)) {
     return { color: GREY };
   }
-  const percent = Math.round((free / total) * 100);
-  const low = percent < 10;
+  // Rounded down, so that it never says 10 when the colour says less.
+  const whole = Math.floor((free * 100) / total);
+  const percent = free > 0 && whole === 0 ? "under 1" : whole;
+  const low = whole < 10;
   const word = free === 0 ? "Full" : low ? "Almost full" : "Free now";
   return { free, total, percent, word, color: low ? RED : GREEN };
 }

@@ -1,0 +1,21 @@
+/* Google lays a clear area over each marker to take the taps. It is as large as
+   the picture, and on a touch screen 8px larger on every side, so it covers the
+   numbers of the neighbours. Google's own `shape` option has no effect on touch.
+   This cuts the area back to the bubble and its point, drawn in pinIcon.js, up
+   to the middle of the line, so that pins side by side do not share a pixel.
+   Everything is measured from the middle, which is the same for both sizes. */
+.gm-style [role="button"]:is([title*=" free"], [title*=", no live count"]) {
+  clip-path: polygon(
+    calc(50% - 23px) calc(50% - 15px),
+    calc(50% + 23px) calc(50% - 15px),
+    calc(50% + 23px) calc(50% + 13px),
+    calc(50% + 8px) calc(50% + 13px),
+    50% calc(50% + 22px),
+    calc(50% - 8px) calc(50% + 13px),
+    calc(50% - 23px) calc(50% + 13px)
+  );
+}
+/* The ring of the keyboard focus lies outside the bubble. */
+.gm-style [role="button"][title]:focus-visible {
+  clip-path: none;
+}
