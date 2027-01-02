@@ -31,15 +31,12 @@ import { GenerateDirectionsLink } from "./GenerateDirectionLink";
 
 const mapContainerStyle = {
   width: "90%",
-  height: "90vh",
+  height: "100%",
   margin: "auto",
 };
 
 // Central Singapore, shown until the visitor's location is known or if it is blocked.
 const DEFAULT_CENTER = { lat: 1.3521, lng: 103.8198 };
-
-// How far above the middle of the map the chosen pin goes, clear of the card.
-const PIN_LIFT = 120;
 
 /**
  * A component for displaying the Google Maps component.
@@ -128,17 +125,23 @@ function Gmap() {
     return [...favourites, ...nearby];
   }, [favorite, carparkList, center]);
 
-  const chooseCarpark = useCallback(
-    (carpark) => {
-      pinRef.current = document.activeElement;
-      setSelectedCarpark(carpark);
-      // At zoom 0 the world is 256 pixels wide, and each zoom step doubles it.
-      // So near the equator this is the lift in degrees.
-      const lift = (PIN_LIFT * 360) / (256 * 2 ** (map?.getZoom() ?? 15));
-      map?.panTo({ lat: carpark.lat - lift, lng: carpark.lng });
-    },
-    [map]
-  );
+  const chooseCarpark = useCallback((carpark) => {
+    pinRef.current = document.activeElement;
+    setSelectedCarpark(carpark);
+  }, []);
+
+  // The card takes its room from the map, so the map changes size when the card
+  // opens or grows. This keeps the chosen pin in the middle of what is left. The
+  // observer also reports once at the start.
+  useEffect(() => {
+    if (!map || !selectedCarpark) {
+      return;
+    }
+    const { lat, lng } = selectedCarpark;
+    const observer = new ResizeObserver(() => map.panTo({ lat, lng }));
+    observer.observe(map.getDiv());
+    return () => observer.disconnect();
+  }, [map, selectedCarpark]);
 
   function closeCard() {
     setSelectedCarpark(null);
@@ -186,10 +189,12 @@ function Gmap() {
       position="relative"
       flexDirection="column"
       alignItems="center"
-      h="90vh"
+      h="100%"
       w="100vw"
     >
-      <Box position="absolute" left={0} top={0} h="100%" w="100%">
+      {/* The map ends where the card begins, so the card never hides Google's
+          logo and terms, which must stay visible. */}
+      <Box flex="1 1 0" minH="160px" w="100%">
         <GoogleMap
           center={center}
           zoom={15}
@@ -224,6 +229,8 @@ function Gmap() {
         </GoogleMap>
       </Box>
       <Box
+        position="absolute"
+        top={0}
         p={4}
         borderRadius="lg"
         m={4}

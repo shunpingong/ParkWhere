@@ -9,7 +9,8 @@ import {
 import { GenerateDirectionsLink } from "./GenerateDirectionLink";
 
 const maps = vi.hoisted(() => ({
-  map: { getZoom: () => 15, panTo: vi.fn(), setZoom: vi.fn() },
+  map: { getDiv: () => "the map", getZoom: () => 15, panTo: vi.fn(), setZoom: vi.fn() },
+  resize: undefined,
   route: vi.fn(),
   markerRenders: 0,
 }));
@@ -57,6 +58,20 @@ beforeEach(() => {
   readFavouriteCarparks.mockResolvedValue([]);
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(window, "alert").mockImplementation(() => {});
+  // Like the browser, reports the size at once and again when it changes.
+  window.ResizeObserver = class {
+    constructor(report) {
+      this.report = report;
+    }
+    observe(element) {
+      expect(element).toBe("the map");
+      maps.resize = this.report;
+      this.report();
+    }
+    disconnect() {
+      maps.resize = undefined;
+    }
+  };
   class Pair {
     constructor(...values) {
       this.values = values;
@@ -234,11 +249,15 @@ describe("the card", () => {
     expect(open.mock.calls[0][0]).toContain("destination=1.3521,103.8198");
   });
 
-  test("the map moves so the pin is above the card", async () => {
+  test("the chosen pin stays in the middle when the card changes the size of the map", async () => {
     await openCard();
-    const target = maps.map.panTo.mock.calls[0][0];
-    expect(target.lng).toBe(fresh.lng);
-    expect(target.lat).toBeLessThan(fresh.lat);
+    const pin = { lat: fresh.lat, lng: fresh.lng };
+    expect(maps.map.panTo).toHaveBeenLastCalledWith(pin);
+    maps.map.panTo.mockClear();
+    maps.resize();
+    expect(maps.map.panTo).toHaveBeenCalledWith(pin);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(maps.resize).toBeUndefined();
   });
 });
 

@@ -21,7 +21,15 @@ export default function HomePage() {
   }, [navigate]);
 
   return (
-    <Box>
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateRows: "auto minmax(0, 1fr)",
+        height: "100vh",
+        // Without the part that the address bar of a phone covers.
+        "@supports (height: 100dvh)": { height: "100dvh" },
+      }}
+    >
       <Header />
       {/* ParkWhere map Component */}
       <Gmap />

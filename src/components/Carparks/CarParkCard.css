@@ -1,12 +1,9 @@
 .carpark-card {
-  position: fixed;
-  z-index: 2;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: relative;
+  flex: 0 1 auto;
+  width: 100%;
   max-width: 430px;
-  max-height: calc(100vh - 80px);
-  margin: 0 auto;
+  min-height: 0;
   overflow: auto;
   border-radius: 16px 16px 0 0;
   background: #fff;
