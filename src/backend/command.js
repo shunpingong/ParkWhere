@@ -8,7 +8,7 @@ const getUID = () => {
 // Firebase returns a saved list as an array, or as an object if it has gaps.
 const toList = (saved) => Object.values(saved ?? {}).filter(Boolean);
 
-// The same test Gmap uses to colour a marker, for old entries without a cpID.
+// Old entries have no cpID, so those are matched by position.
 const isSameCarpark = (a, b) =>
   a.cpID && b.cpID ? a.cpID === b.cpID : a.lat === b.lat && a.lng === b.lng;
 
@@ -136,6 +136,7 @@ const renameFavouriteCarpark = async (carPark, newCarparkName) => {
 };
 
 export {
+  isSameCarpark,
   readFavouriteCarparks,
   addFavouriteCarpark,
   removeFavouriteCarpark,

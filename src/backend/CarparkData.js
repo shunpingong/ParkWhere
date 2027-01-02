@@ -48,13 +48,6 @@ async function CarparkData() {
         address: findMatching?.address,
         lat: coordinates.lat,
         lng: coordinates.lon,
-        weekdayRate: "0.60",
-        weekdayMin: "30",
-        satdayRate: "0.60",
-        satdayMin: "30",
-        sunPHRate: "Free",
-        startTime: "7:00 AM",
-        endTime: "10:30 PM",
       };
       return newObj;
     });

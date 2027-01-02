@@ -21,7 +21,7 @@ function CarParkDisplay({
   return (
     <Paper elevation={5} sx={{ p: 2, mb: 2, width: "100%" }}>
       <CarParkDetails carPark={carPark} />
-      <CarParkRates carPark={carPark} />
+      <CarParkRates />
       <Grid item xs={12} container justifyContent="flex-end">
         <IconButton
           onClick={() => onGenerateDirectionsLink(carPark.lat, carPark.lng)}

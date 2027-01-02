@@ -9,9 +9,18 @@ import CancelIcon from "@mui/icons-material/Cancel";
 /**
  * A component for displaying car park lots about a car park.
  * @component
+ * @param {Object} [props.carPark] - The car park from the newest data, if it is there.
  * @returns {JSX.Element} CarParkLots component.
  */
 const CarParkLots = ({ carPark }) => {
+  if (carPark?.availableLots == null || !(carPark.totalLots > 0)) {
+    return (
+      <Typography variant="body1" fontSize={16}>
+        <strong>Lots Available:</strong> No live count right now
+      </Typography>
+    );
+  }
+
   const percentage_available = Math.round(
     (carPark.availableLots / carPark.totalLots) * 100
   );
