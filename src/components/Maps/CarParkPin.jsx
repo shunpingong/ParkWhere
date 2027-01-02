@@ -9,6 +9,7 @@ import { pinIcon } from "./pinIcon";
  * @component
  * @param {Object} props.carPark - The car park, or its saved copy.
  * @param {Object} [props.live] - The car park from the newest data, if it is there.
+ * @param {number} props.now - The time to compare the age of the count with.
  * @param {boolean} props.favourite - Whether the pin has a heart.
  * @param {boolean} props.chosen - Whether the card of this car park is open.
  * @param {function(Object)} props.onChoose - Receives the car park on a tap.
@@ -17,11 +18,12 @@ import { pinIcon } from "./pinIcon";
 const CarParkPin = React.memo(function CarParkPin({
   carPark,
   live,
+  now,
   favourite,
   chosen,
   onChoose,
 }) {
-  const status = lotStatus(live);
+  const status = lotStatus(live, now);
   const count =
     status.free === undefined
       ? "no live count"

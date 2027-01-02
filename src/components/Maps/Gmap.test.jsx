@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import Gmap from "./Gmap";
 import { CarparkData } from "../../backend/CarparkData";
 import {
@@ -102,6 +102,7 @@ const card = () => screen.getByRole("region");
 const fresh = {
   cpID: "CP-A1", name: "CP-A1", address: "BLK 1 MADE-UP ROAD",
   lat: 1.3521, lng: 103.8198, availableLots: "7", totalLots: "200",
+  countedAt: Date.now(),
 };
 // A favourite as it was saved in the past: lots of that day, and made-up prices.
 const saved = {
@@ -258,6 +259,108 @@ describe("the card", () => {
     expect(maps.map.panTo).toHaveBeenCalledWith(pin);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(maps.resize).toBeUndefined();
+  });
+});
+
+describe("the age of the count", () => {
+  const MINUTE = 60 * 1000;
+  const start = Date.UTC(2027, 0, 2, 15, 0);
+  const counted = (minutesAgo, lots = "7") => ({
+    ...fresh, availableLots: lots, countedAt: start - minutesAgo * MINUTE,
+  });
+  let visibility;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: start });
+    vi.spyOn(globalThis, "setInterval");
+    vi.spyOn(globalThis, "clearInterval");
+    visibility = "visible";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visibility });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    globalThis.setInterval.mockRestore();
+    globalThis.clearInterval.mockRestore();
+    delete document.visibilityState;
+  });
+
+  // Three minutes go by.
+  async function wait() {
+    vi.setSystemTime(Date.now() + 3 * MINUTE);
+    const timer = setInterval.mock.calls.find(([, time]) => time === 3 * MINUTE);
+    expect(timer).toBeDefined();
+    await act(async () => timer[0]());
+  }
+  async function turnTo(state) {
+    visibility = state;
+    await act(async () => fireEvent(document, new Event("visibilitychange")));
+  }
+
+  test("a count of 30 minutes ago is shown", async () => {
+    expect(within(await openCard({ carparks: [counted(30)] })).getByText("7")).toBeInTheDocument();
+    expect(numberOn(pins()[0])).toBe("7");
+  });
+
+  test.each([
+    ["older than 30 minutes", counted(31)],
+    ["without a readable time", { ...fresh, countedAt: 0 }],
+    ["without a time", { ...fresh, countedAt: undefined }],
+  ])("a count %s is no count, on the card and the pin", async (_why, carpark) => {
+    const shown = await openCard({ carparks: [carpark] });
+    expect(shown).toHaveTextContent("No live count right now");
+    expect(numberOn(pins()[0])).toBe("P");
+  });
+
+  test("the map asks again, and the open card and its pin stay", async () => {
+    const shown = await openCard({ carparks: [counted(1)] });
+    maps.map.panTo.mockClear();
+    CarparkData.mockResolvedValue([{ ...counted(0, "3"), countedAt: start + 2 * MINUTE }]);
+    await wait();
+    expect(card()).toBe(shown);
+    expect(within(shown).getByText("3")).toBeInTheDocument();
+    expect(numberOn(pins()[0])).toBe("3");
+    expect(maps.map.panTo).not.toHaveBeenCalled();
+  });
+
+  test("the chosen pin stays when the new data leaves the carpark out", async () => {
+    const shown = await openCard({ carparks: [counted(1)] });
+    CarparkData.mockResolvedValue([]);
+    await wait();
+    expect(shown).toHaveTextContent("No live count right now");
+    expect(pins()).toHaveLength(1);
+    expect(numberOn(pins()[0])).toBe("P");
+  });
+
+  test("a failed question keeps the old count until it is too old", async () => {
+    const shown = await openCard({ carparks: [counted(25)] });
+    CarparkData.mockResolvedValue(undefined);
+    await wait(); // 28 minutes old
+    expect(within(shown).getByText("7")).toBeInTheDocument();
+    await wait(); // 31 minutes old
+    expect(shown).toHaveTextContent("No live count right now");
+    expect(numberOn(pins()[0])).toBe("P");
+  });
+
+  test("the map does not ask while nobody sees it, and asks on coming back", async () => {
+    await openCard({ carparks: [counted(1)] });
+    expect(CarparkData).toHaveBeenCalledTimes(1);
+    await turnTo("hidden");
+    await wait();
+    expect(CarparkData).toHaveBeenCalledTimes(1);
+    await turnTo("visible");
+    expect(CarparkData).toHaveBeenCalledTimes(2);
+  });
+
+  test("leaving the map page stops the questions", async () => {
+    CarparkData.mockResolvedValue([counted(1)]);
+    const { unmount } = render(<Gmap />);
+    await waitFor(() => expect(pins()).toHaveLength(1));
+    const index = setInterval.mock.calls.findIndex(([, time]) => time === 3 * MINUTE);
+    expect(index).not.toBe(-1);
+    unmount();
+    expect(clearInterval).toHaveBeenCalledWith(setInterval.mock.results[index].value);
+    await turnTo("visible");
+    expect(CarparkData).toHaveBeenCalledTimes(1);
   });
 });
 
