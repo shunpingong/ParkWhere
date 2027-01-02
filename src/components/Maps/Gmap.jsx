@@ -13,9 +13,8 @@ import {
   GoogleMap,
   MarkerF,
   Autocomplete,
-  InfoWindow,
 } from "@react-google-maps/api";
-import { useRef, useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   isSameCarpark,
   readFavouriteCarparks,
@@ -23,21 +22,16 @@ import {
 } from "../../backend/command";
 import { FindCoordinates } from "./FindCoordinates";
 import { addFavouriteCarpark } from "../../backend/command";
-import { Grid } from "@mui/material";
-import { blue, green } from "@mui/material/colors";
-import DirectionsIcon from "@mui/icons-material/Directions";
-import FavoriteIcon from "@mui/icons-material/Favorite";
-import HeartBrokenIcon from "@mui/icons-material/HeartBroken";
 import { CarparkData } from "../../backend/CarparkData";
 import * as geolib from "geolib";
-import CarParkDetails from "../Carparks/CarParkDetails";
-import CarParkRates from "../Carparks/CarParkRates";
-import CarParkLots from "../Carparks/CarParkLots";
+import CarParkCard from "../Carparks/CarParkCard";
+import CarParkPin from "./CarParkPin";
+import { centreIcon } from "./pinIcon";
 import { GenerateDirectionsLink } from "./GenerateDirectionLink";
 
 const mapContainerStyle = {
   width: "90%",
-  height: "90vh",
+  height: "100%",
   margin: "auto",
 };
 
@@ -58,6 +52,7 @@ function Gmap() {
   const [originLng, setOriginLng] = useState(null);
   const [map, setMap] = useState(/** @type google.maps.Map */ (null));
   const destinationRef = useRef();
+  const pinRef = useRef(null); // has the focus again when the card closes
 
   function myLocation() {
     if (navigator.geolocation) {
@@ -107,6 +102,52 @@ function Gmap() {
     });
   }, []);
 
+  // Every pin with its entry in the newest data. Favourites come from the saved
+  // list, so they stay on the map when the carpark API fails or no longer lists
+  // them. They also hold the lots of the day they were saved, so the lots must
+  // come from `live`.
+  const pins = useMemo(() => {
+    const favourites = favorite.map((saved) => ({
+      carpark: saved,
+      live: carparkList.find((carpark) => isSameCarpark(carpark, saved)),
+      favourite: true,
+    }));
+    const nearby = carparkList
+      .filter(
+        (carpark) =>
+          !favorite.some((saved) => isSameCarpark(saved, carpark)) &&
+          geolib.getDistance(
+            { latitude: center.lat, longitude: center.lng },
+            { latitude: carpark.lat, longitude: carpark.lng }
+          ) <= 2000 // metres
+      )
+      .map((carpark) => ({ carpark, live: carpark, favourite: false }));
+    return [...favourites, ...nearby];
+  }, [favorite, carparkList, center]);
+
+  const chooseCarpark = useCallback((carpark) => {
+    pinRef.current = document.activeElement;
+    setSelectedCarpark(carpark);
+  }, []);
+
+  // The card takes its room from the map, so the map changes size when the card
+  // opens or grows. This keeps the chosen pin in the middle of what is left. The
+  // observer also reports once at the start.
+  useEffect(() => {
+    if (!map || !selectedCarpark) {
+      return;
+    }
+    const { lat, lng } = selectedCarpark;
+    const observer = new ResizeObserver(() => map.panTo({ lat, lng }));
+    observer.observe(map.getDiv());
+    return () => observer.disconnect();
+  }, [map, selectedCarpark]);
+
+  function closeCard() {
+    setSelectedCarpark(null);
+    pinRef.current?.focus({ preventScroll: true });
+  }
+
   const { isLoaded } = useLoadScript({
     googleMapsApiKey: import.meta.env.REACT_APP_GOOGLE_API_KEY,
     libraries: ["places"],
@@ -139,37 +180,21 @@ function Gmap() {
     }
   }
 
-  function isFavourite(carpark) {
-    return favorite.some((saved) => isSameCarpark(saved, carpark));
-  }
-
-  const nearbyCarparks = carparkList.filter(
-    (carpark) =>
-      !isFavourite(carpark) &&
-      geolib.getDistance(
-        { latitude: center.lat, longitude: center.lng },
-        { latitude: carpark.lat, longitude: carpark.lng }
-      ) <= 2000 // metres
-  );
-
-  function markerIcon(carpark) {
-    if (isFavourite(carpark)) {
-      return "https://cdn-icons-png.flaticon.com/512/4340/4340223.png";
-    }
-    return Math.round((carpark.availableLots / carpark.totalLots) * 100) < 10
-      ? "https://cdn-icons-png.flaticon.com/512/3009/3009039.png"
-      : "https://developers.google.com/maps/documentation/javascript/examples/full/images/parking_lot_maps.png";
-  }
+  const isSelectedFavourite =
+    selectedCarpark !== null &&
+    favorite.some((saved) => isSameCarpark(saved, selectedCarpark));
 
   return (
     <Flex
       position="relative"
       flexDirection="column"
       alignItems="center"
-      h="90vh"
+      h="100%"
       w="100vw"
     >
-      <Box position="absolute" left={0} top={0} h="100%" w="100%">
+      {/* The map ends where the card begins, so the card never hides Google's
+          logo and terms, which must stay visible. */}
+      <Box flex="1 1 0" minH="160px" w="100%">
         <GoogleMap
           center={center}
           zoom={15}
@@ -183,95 +208,29 @@ function Gmap() {
           }}
           onLoad={(map) => setMap(map)}
         >
-          {/* Render marker for the user's current location */}
-          <MarkerF position={center} />
+          {/* The visitor's location, or the place they searched for */}
+          <MarkerF
+            position={center}
+            options={{ icon: centreIcon(), title: "Centre of the search" }}
+          />
 
-          {/* Favourites come from the saved list, so they stay on the map when
-              the carpark API fails or no longer lists them. */}
-          {[...favorite, ...nearbyCarparks].map((carpark) => (
-            <MarkerF
+          {pins.map(({ carpark, live, favourite }) => (
+            <CarParkPin
               key={carpark.cpID ?? `${carpark.lat},${carpark.lng}`}
-              position={carpark}
-              options={{
-                icon: {
-                  url: markerIcon(carpark),
-                  scaledSize: new window.google.maps.Size(30, 30),
-                },
-              }}
-              onClick={() => setSelectedCarpark(carpark)}
+              carPark={carpark}
+              live={live}
+              favourite={favourite}
+              chosen={
+                selectedCarpark !== null && isSameCarpark(carpark, selectedCarpark)
+              }
+              onChoose={chooseCarpark}
             />
           ))}
-
-          {selectedCarpark && (
-            <InfoWindow
-              position={selectedCarpark}
-              onCloseClick={() => setSelectedCarpark(null)}
-              shouldFocus={true}
-            >
-              <Box
-                sx={{
-                  p: 2,
-                  m: 2,
-                  width: "auto",
-                  height: "auto",
-                  borderRadius: "lg",
-                  bgColor: "white",
-                  shadow: "base",
-                }}
-              >
-                <Grid container alignItems="center" sx={{ width: "auto" }}>
-                  <CarParkDetails carPark={selectedCarpark} />
-                  {/* A favourite also holds the lots of the day it was saved,
-                      so take them from the list just loaded. */}
-                  <CarParkLots
-                    carPark={carparkList.find((carpark) =>
-                      isSameCarpark(carpark, selectedCarpark)
-                    )}
-                  />
-
-                  <CarParkRates />
-
-                  <Grid item xs={12} container justifyContent="flex-end">
-                    <IconButton
-                      onClick={() =>
-                        GenerateDirectionsLink(
-                          selectedCarpark.lat,
-                          selectedCarpark.lng,
-                          originLat,
-                          originLng
-                        )
-                      }
-                    >
-                      <DirectionsIcon sx={{ color: blue[500], fontSize: 32 }} />
-                    </IconButton>
-
-                    {!isFavourite(selectedCarpark) ? (
-                      <IconButton
-                        onClick={() =>
-                          changeFavorite(addFavouriteCarpark, selectedCarpark)
-                        }
-                        sx={{ color: green[500] }}
-                      >
-                        <FavoriteIcon />
-                      </IconButton>
-                    ) : (
-                      <IconButton
-                        onClick={() =>
-                          changeFavorite(removeFavouriteCarpark, selectedCarpark)
-                        }
-                        sx={{ color: "red" }}
-                      >
-                        <HeartBrokenIcon />
-                      </IconButton>
-                    )}
-                  </Grid>
-                </Grid>
-              </Box>
-            </InfoWindow>
-          )}
         </GoogleMap>
       </Box>
       <Box
+        position="absolute"
+        top={0}
         p={4}
         borderRadius="lg"
         m={4}
@@ -318,6 +277,32 @@ function Gmap() {
           </ButtonGroup>
         </HStack>
       </Box>
+      {selectedCarpark && (
+        <CarParkCard
+          carPark={selectedCarpark}
+          live={carparkList.find((carpark) =>
+            isSameCarpark(carpark, selectedCarpark)
+          )}
+          originLat={originLat}
+          originLng={originLng}
+          favourite={isSelectedFavourite}
+          onDirections={() =>
+            GenerateDirectionsLink(
+              selectedCarpark.lat,
+              selectedCarpark.lng,
+              originLat,
+              originLng
+            )
+          }
+          onToggleFavourite={() =>
+            changeFavorite(
+              isSelectedFavourite ? removeFavouriteCarpark : addFavouriteCarpark,
+              selectedCarpark
+            )
+          }
+          onClose={closeCard}
+        />
+      )}
     </Flex>
   );
 }
