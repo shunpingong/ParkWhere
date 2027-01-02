@@ -17,6 +17,7 @@ import {
 } from "@react-google-maps/api";
 import { useRef, useState, useEffect } from "react";
 import {
+  isSameCarpark,
   readFavouriteCarparks,
   removeFavouriteCarpark,
 } from "../../backend/command";
@@ -139,11 +140,25 @@ function Gmap() {
   }
 
   function isFavourite(carpark) {
-    return favorite?.some(
-      (favoriteCarpark) =>
-        favoriteCarpark.lat === carpark.lat &&
-        favoriteCarpark.lng === carpark.lng
-    );
+    return favorite.some((saved) => isSameCarpark(saved, carpark));
+  }
+
+  const nearbyCarparks = carparkList.filter(
+    (carpark) =>
+      !isFavourite(carpark) &&
+      geolib.getDistance(
+        { latitude: center.lat, longitude: center.lng },
+        { latitude: carpark.lat, longitude: carpark.lng }
+      ) <= 2000 // metres
+  );
+
+  function markerIcon(carpark) {
+    if (isFavourite(carpark)) {
+      return "https://cdn-icons-png.flaticon.com/512/4340/4340223.png";
+    }
+    return Math.round((carpark.availableLots / carpark.totalLots) * 100) < 10
+      ? "https://cdn-icons-png.flaticon.com/512/3009/3009039.png"
+      : "https://developers.google.com/maps/documentation/javascript/examples/full/images/parking_lot_maps.png";
   }
 
   return (
@@ -171,61 +186,21 @@ function Gmap() {
           {/* Render marker for the user's current location */}
           <MarkerF position={center} />
 
-          {/** Render markers for carparks that are not in the favourite list */}
-          {carparkList.map((carpark) => {
-            // Calculate distance between the car park and the center position
-            const distance = geolib.getDistance(
-              { latitude: center.lat, longitude: center.lng },
-              { latitude: carpark.lat, longitude: carpark.lng }
-            );
-
-            // Check if the distance is within 2km
-            const within2km = distance <= 2000; // Assuming the distance is in meters
-
-            // Determine the icon URL based on availability and favorite status
-            let iconUrl = isFavourite(carpark)
-              ? "https://cdn-icons-png.flaticon.com/512/4340/4340223.png"
-              : "https://developers.google.com/maps/documentation/javascript/examples/full/images/parking_lot_maps.png";
-
-            if (
-              Math.round((carpark.availableLots / carpark.totalLots) * 100) < 10
-            )
-              if (isFavourite(carpark)) {
-                iconUrl =
-                  "https://cdn-icons-png.flaticon.com/512/4340/4340223.png";
-              } else {
-                iconUrl =
-                  "https://cdn-icons-png.flaticon.com/512/3009/3009039.png";
-              }
-
-            // Iterate through each element in the favorite array and find the one with the matching cpID
-            const favCarpark = favorite.find(
-              (favCarpark) => favCarpark.cpID === carpark.cpID
-            );
-
-            // Check if favCarpark is found
-            let cp;
-            {
-              favCarpark ? (cp = favCarpark) : (cp = carpark);
-            }
-
-            // Render the car park marker if it meets the criteria
-            if (favCarpark || within2km) {
-              return (
-                <MarkerF
-                  key={cp.cpID}
-                  position={cp}
-                  options={{
-                    icon: {
-                      url: iconUrl,
-                      scaledSize: new window.google.maps.Size(30, 30),
-                    },
-                  }}
-                  onClick={() => setSelectedCarpark(cp)}
-                />
-              );
-            }
-          })}
+          {/* Favourites come from the saved list, so they stay on the map when
+              the carpark API fails or no longer lists them. */}
+          {[...favorite, ...nearbyCarparks].map((carpark) => (
+            <MarkerF
+              key={carpark.cpID ?? `${carpark.lat},${carpark.lng}`}
+              position={carpark}
+              options={{
+                icon: {
+                  url: markerIcon(carpark),
+                  scaledSize: new window.google.maps.Size(30, 30),
+                },
+              }}
+              onClick={() => setSelectedCarpark(carpark)}
+            />
+          ))}
 
           {selectedCarpark && (
             <InfoWindow
@@ -246,9 +221,15 @@ function Gmap() {
               >
                 <Grid container alignItems="center" sx={{ width: "auto" }}>
                   <CarParkDetails carPark={selectedCarpark} />
-                  <CarParkLots carPark={selectedCarpark} />
+                  {/* A favourite also holds the lots of the day it was saved,
+                      so take them from the list just loaded. */}
+                  <CarParkLots
+                    carPark={carparkList.find((carpark) =>
+                      isSameCarpark(carpark, selectedCarpark)
+                    )}
+                  />
 
-                  <CarParkRates carPark={selectedCarpark} />
+                  <CarParkRates />
 
                   <Grid item xs={12} container justifyContent="flex-end">
                     <IconButton
