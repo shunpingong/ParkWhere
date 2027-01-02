@@ -54,11 +54,13 @@ function useDrive(carPark, originLat, originLng) {
  * @param {Object} props.carPark - The chosen car park, or its saved copy.
  * @param {Object} [props.live] - The car park from the newest data. Only this
  * one has the free lots of now.
+ * @param {number} props.now - The time to compare the age of the count with.
  * @returns {JSX.Element} CarParkCard component.
  */
 function CarParkCard({
   carPark,
   live,
+  now,
   originLat,
   originLng,
   favourite,
@@ -68,7 +70,7 @@ function CarParkCard({
 }) {
   const cardRef = useRef(null);
   const drive = useDrive(carPark, originLat, originLng);
-  const { free, total, percent, word, color } = lotStatus(live);
+  const { free, total, percent, word, color } = lotStatus(live, now);
 
   useEffect(() => {
     cardRef.current.focus({ preventScroll: true });

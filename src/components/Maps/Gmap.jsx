@@ -38,6 +38,8 @@ const mapContainerStyle = {
 // Central Singapore, shown until the visitor's location is known or if it is blocked.
 const DEFAULT_CENTER = { lat: 1.3521, lng: 103.8198 };
 
+const ASK_EVERY = 3 * 60 * 1000; // milliseconds
+
 /**
  * A component for displaying the Google Maps component.
  * @component
@@ -47,6 +49,7 @@ function Gmap() {
   const [center, setCenter] = useState(DEFAULT_CENTER);
   const [favorite, setFavorite] = useState([]);
   const [carparkList, setCarparkList] = useState([]);
+  const [now, setNow] = useState(() => Date.now());
   const [selectedCarpark, setSelectedCarpark] = useState(null);
   const [originLat, setOriginLat] = useState(null);
   const [originLng, setOriginLng] = useState(null);
@@ -97,9 +100,31 @@ function Gmap() {
         console.error("Error fetching favourite carparks:", error);
       });
     myLocation();
-    CarparkData().then((data) => {
-      setCarparkList(data ?? []); // undefined when the carpark API fails
-    });
+  }, []);
+
+  // Asks for the free lots at the start, every few minutes while the page is
+  // seen, and when the visitor comes back to it.
+  useEffect(() => {
+    const ask = async () => {
+      const data = await CarparkData();
+      // Without an answer the old counts stay, until lotStatus finds them too old.
+      if (data) {
+        setCarparkList(data);
+      }
+    };
+    const askIfSeen = () => {
+      if (document.visibilityState === "visible") {
+        setNow(Date.now());
+        ask();
+      }
+    };
+    ask();
+    const timer = setInterval(askIfSeen, ASK_EVERY);
+    document.addEventListener("visibilitychange", askIfSeen);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", askIfSeen);
+    };
   }, []);
 
   // Every pin with its entry in the newest data. Favourites come from the saved
@@ -180,6 +205,13 @@ function Gmap() {
     }
   }
 
+  // The open card keeps its pin, also when the new data leaves the carpark out.
+  const shownPins =
+    selectedCarpark &&
+    !pins.some(({ carpark }) => isSameCarpark(carpark, selectedCarpark))
+      ? [...pins, { carpark: selectedCarpark, favourite: false }]
+      : pins;
+
   const isSelectedFavourite =
     selectedCarpark !== null &&
     favorite.some((saved) => isSameCarpark(saved, selectedCarpark));
@@ -214,11 +246,12 @@ function Gmap() {
             options={{ icon: centreIcon(), title: "Centre of the search" }}
           />
 
-          {pins.map(({ carpark, live, favourite }) => (
+          {shownPins.map(({ carpark, live, favourite }) => (
             <CarParkPin
               key={carpark.cpID ?? `${carpark.lat},${carpark.lng}`}
               carPark={carpark}
               live={live}
+              now={now}
               favourite={favourite}
               chosen={
                 selectedCarpark !== null && isSameCarpark(carpark, selectedCarpark)
@@ -283,6 +316,7 @@ function Gmap() {
           live={carparkList.find((carpark) =>
             isSameCarpark(carpark, selectedCarpark)
           )}
+          now={now}
           originLat={originLat}
           originLng={originLng}
           favourite={isSelectedFavourite}
